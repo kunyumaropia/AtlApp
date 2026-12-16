@@ -1,46 +1,11 @@
-import pg from 'pg';
+import { getDatabase } from '@netlify/database';
 
-const { Pool } = pg;
-
-let pool;
-
-function getPool() {
-  const connectionString =
-    process.env.NETLIFY_DATABASE_URL || process.env.DATABASE_URL;
-
-  if (!connectionString) {
-    throw new Error('Missing NETLIFY_DATABASE_URL environment variable');
-  }
-
-  if (!pool) {
-    const isLocal =
-      connectionString.includes('localhost') ||
-      connectionString.includes('127.0.0.1');
-
-    pool = new Pool({
-      connectionString,
-      ssl: isLocal ? false : { rejectUnauthorized: false },
-    });
-  }
-
-  return pool;
-}
-
-async function sql(strings, ...values) {
-  const text = strings.reduce(
-    (acc, part, idx) => acc + part + (idx < values.length ? `$${idx + 1}` : ''),
-    ''
-  );
-  const result = await getPool().query(text, values);
-  return result.rows;
-}
+const db = getDatabase();
 
 export default async (request) => {
   try {
-    getPool();
-
     if (request.method === 'GET') {
-      const rows = await sql`
+      const rows = await db.sql`
         SELECT id, full_name, email, phone, unit_number, created_at
         FROM tenants
         ORDER BY id DESC
@@ -58,7 +23,7 @@ export default async (request) => {
         );
       }
 
-      const [created] = await sql`
+      const [created] = await db.sql`
         INSERT INTO tenants (full_name, email, phone, unit_number)
         VALUES (${full_name}, ${email}, ${phone || null}, ${unit_number || null})
         RETURNING id, full_name, email, phone, unit_number, created_at
@@ -75,7 +40,7 @@ export default async (request) => {
         return Response.json({ error: 'Valid tenant id is required' }, { status: 400 });
       }
 
-      const [updated] = await sql`
+      const [updated] = await db.sql`
         UPDATE tenants
         SET unit_number = ${unit_number || null}
         WHERE id = ${numericId}
@@ -105,7 +70,7 @@ export default async (request) => {
         return Response.json({ error: 'Valid tenant id is required' }, { status: 400 });
       }
 
-      const [deleted] = await sql`
+      const [deleted] = await db.sql`
         DELETE FROM tenants
         WHERE id = ${numericId}
         RETURNING id
@@ -133,4 +98,3 @@ export default async (request) => {
     );
   }
 };
-
