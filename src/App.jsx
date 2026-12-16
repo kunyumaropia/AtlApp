@@ -15,32 +15,45 @@ export default function App() {
   const [sidebarCollapsed, setSidebarCollapsed] = useState(false);
 
   const [owner, setOwner] = useState({
-    name: "Njoroge Kamau",
-    email: "Kamau@example.com",
-    phone: "0712345678"
+    name: '',
+    email: '',
+    phone: '',
+    apartment_name: 'ATL Heights',
+    location: 'Nairobi, Kenya',
   });
 
   const [units, setUnits] = useState([]);
   const [tenants, setTenants] = useState([]);
-
-  const [utilities, setUtilities] = useState([
-    { id: 1, name: "Water", cost: 1000 }
-  ]);
+  const [utilities, setUtilities] = useState([]);
 
   useEffect(() => {
     let active = true;
 
     async function loadData() {
       try {
-        const [unitsRes, tenantsRes] = await Promise.all([
+        const [unitsRes, tenantsRes, ownerRes, utilitiesRes] = await Promise.all([
           fetch('/.netlify/functions/units'),
           fetch('/.netlify/functions/tenants'),
+          fetch('/.netlify/functions/owner'),
+          fetch('/.netlify/functions/utilities'),
         ]);
 
         const dbUnits = unitsRes.ok ? await unitsRes.json() : [];
         const dbTenants = tenantsRes.ok ? await tenantsRes.json() : [];
+        const dbOwner = ownerRes.ok ? await ownerRes.json() : null;
+        const dbUtilities = utilitiesRes.ok ? await utilitiesRes.json() : [];
 
         if (!active) return;
+
+        if (dbOwner) {
+          setOwner({
+            name: dbOwner.name || '',
+            email: dbOwner.email || '',
+            phone: dbOwner.phone || '',
+            apartment_name: dbOwner.apartment_name || 'ATL Heights',
+            location: dbOwner.location || 'Nairobi, Kenya',
+          });
+        }
 
         const formattedUnits = dbUnits.map((u) => {
           const assignedTenant = dbTenants.find((t) => t.unit_number === u.unit_number);
@@ -70,8 +83,15 @@ export default function App() {
           };
         });
 
+        const formattedUtilities = dbUtilities.map((util) => ({
+          id: util.id,
+          name: util.name,
+          cost: Number(util.cost),
+        }));
+
         setUnits(formattedUnits);
         setTenants(formattedTenants);
+        setUtilities(formattedUtilities);
       } catch (err) {
         console.error('Failed to load initial data:', err);
       }
@@ -98,9 +118,23 @@ export default function App() {
   const utilityIncome = utilityIncomePerTenant * activeTenants;
   const totalIncome = rentIncome + utilityIncome;
 
-  const handleSaveOwner = (newOwner) => {
-    setOwner(newOwner);
-    alert("Owner information saved successfully!");
+  const handleSaveOwner = async (newOwner) => {
+    try {
+      const response = await fetch('/.netlify/functions/owner', {
+        method: 'PUT',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify(newOwner),
+      });
+      const data = await response.json();
+      if (!response.ok) {
+        throw new Error(data.error || 'Failed to save owner');
+      }
+      setOwner(data);
+      alert("Owner information saved successfully!");
+    } catch (err) {
+      console.error('Save owner error:', err);
+      alert(`Error saving owner: ${err.message}`);
+    }
   };
 
   const handleAddUnit = (savedUnit) => {
@@ -132,13 +166,39 @@ export default function App() {
     alert("Tenant allocated successfully!");
   };
 
-  const handleAddUtility = (newUtilData) => {
-    const util = {
-      id: utilities.length ? Math.max(...utilities.map(u => u.id)) + 1 : 1,
-      ...newUtilData
-    };
-    setUtilities([...utilities, util]);
-    alert("Utility added successfully!");
+  const handleAddUtility = async (newUtilData) => {
+    try {
+      const response = await fetch('/.netlify/functions/utilities', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify(newUtilData),
+      });
+      const data = await response.json();
+      if (!response.ok) {
+        throw new Error(data.error || 'Failed to save utility');
+      }
+
+      const formatted = {
+        id: data.id,
+        name: data.name,
+        cost: Number(data.cost),
+      };
+
+      setUtilities((prev) => {
+        const exists = prev.some((u) => u.id === formatted.id || u.name === formatted.name);
+        if (exists) {
+          return prev.map((u) =>
+            u.id === formatted.id || u.name === formatted.name ? formatted : u
+          );
+        }
+        return [...prev, formatted];
+      });
+
+      alert("Utility added successfully!");
+    } catch (err) {
+      console.error('Add utility error:', err);
+      alert(`Error saving utility: ${err.message}`);
+    }
   };
 
   return (
@@ -172,3 +232,4 @@ export default function App() {
     </div>
   );
 }
+

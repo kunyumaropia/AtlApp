@@ -1,0 +1,10 @@
+CREATE TABLE IF NOT EXISTS utilities (
+  id SERIAL PRIMARY KEY,
+  name TEXT NOT NULL UNIQUE,
+  cost NUMERIC(12, 2) NOT NULL CHECK (cost >= 0),
+  created_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
+);
+
+INSERT INTO utilities (name, cost)
+VALUES ('Water', 1000)
+ON CONFLICT (name) DO NOTHING;
