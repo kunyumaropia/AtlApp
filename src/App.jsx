@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React, { useEffect, useState } from 'react';
 import './App.css';
 
 import TopHeader from './Components/TopHeader';
@@ -20,17 +20,69 @@ export default function App() {
     phone: "0712345678"
   });
 
-  const [units, setUnits] = useState([
-    { id: 1, number: "A101", type: "1 Bedroom", rent: 15000, tenant: 1 }
-  ]);
-
-  const [tenants, setTenants] = useState([
-    { id: 1, name: "Samuel Kinuthia", phone: "0711111111", unit: 1 }
-  ]);
+  const [units, setUnits] = useState([]);
+  const [tenants, setTenants] = useState([]);
 
   const [utilities, setUtilities] = useState([
     { id: 1, name: "Water", cost: 1000 }
   ]);
+
+  useEffect(() => {
+    let active = true;
+
+    async function loadData() {
+      try {
+        const [unitsRes, tenantsRes] = await Promise.all([
+          fetch('/.netlify/functions/units'),
+          fetch('/.netlify/functions/tenants'),
+        ]);
+
+        const dbUnits = unitsRes.ok ? await unitsRes.json() : [];
+        const dbTenants = tenantsRes.ok ? await tenantsRes.json() : [];
+
+        if (!active) return;
+
+        const formattedUnits = dbUnits.map((u) => {
+          const assignedTenant = dbTenants.find((t) => t.unit_number === u.unit_number);
+          return {
+            id: u.id,
+            number: u.unit_number,
+            unit_number: u.unit_number,
+            floor: u.floor,
+            type: `Floor ${u.floor ?? 1}`,
+            rent: Number(u.rent_amount),
+            rent_amount: Number(u.rent_amount),
+            status: assignedTenant ? 'occupied' : (u.status || 'vacant'),
+            tenant: assignedTenant ? assignedTenant.id : null,
+          };
+        });
+
+        const formattedTenants = dbTenants.map((t) => {
+          const matchedUnit = formattedUnits.find((u) => u.unit_number === t.unit_number);
+          return {
+            id: t.id,
+            name: t.full_name,
+            full_name: t.full_name,
+            email: t.email,
+            phone: t.phone,
+            unit_number: t.unit_number,
+            unit: matchedUnit ? matchedUnit.id : null,
+          };
+        });
+
+        setUnits(formattedUnits);
+        setTenants(formattedTenants);
+      } catch (err) {
+        console.error('Failed to load initial data:', err);
+      }
+    }
+
+    loadData();
+
+    return () => {
+      active = false;
+    };
+  }, []);
 
   const toggleSidebar = () => setSidebarCollapsed(!sidebarCollapsed);
 
@@ -51,22 +103,32 @@ export default function App() {
     alert("Owner information saved successfully!");
   };
 
-  const handleAddUnit = (newUnitData) => {
-    const unit = {
-      id: units.length ? Math.max(...units.map(u => u.id)) + 1 : 1,
-      ...newUnitData,
-      tenant: null
+  const handleAddUnit = (savedUnit) => {
+    const formatted = {
+      id: savedUnit.id,
+      number: savedUnit.unit_number,
+      unit_number: savedUnit.unit_number,
+      floor: savedUnit.floor,
+      type: savedUnit.type || `Floor ${savedUnit.floor ?? 1}`,
+      rent: Number(savedUnit.rent_amount),
+      rent_amount: Number(savedUnit.rent_amount),
+      status: savedUnit.status || 'vacant',
+      tenant: null,
     };
-    setUnits([...units, unit]);
+    setUnits((prev) => [...prev, formatted]);
     alert("Unit added successfully!");
   };
 
   const handleAddTenant = (newTenantData) => {
-    const tenantId = tenants.length ? Math.max(...tenants.map(t => t.id)) + 1 : 1;
-    const tenant = { id: tenantId, ...newTenantData };
+    const tenantId =
+      newTenantData.id ??
+      (tenants.length ? Math.max(...tenants.map(t => t.id)) + 1 : 1);
+    const tenant = { ...newTenantData, id: tenantId };
 
-    setTenants([...tenants, tenant]);
-    setUnits(units.map(u => u.id === tenant.unit ? { ...u, tenant: tenantId } : u));
+    setTenants((prev) => [...prev, tenant]);
+    setUnits((prev) =>
+      prev.map((u) => (u.id === tenant.unit ? { ...u, tenant: tenantId, status: 'occupied' } : u))
+    );
     alert("Tenant allocated successfully!");
   };
 

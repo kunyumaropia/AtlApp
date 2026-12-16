@@ -6,14 +6,50 @@ export default function Units({ units, tenants, onAddUnit }) {
   const [number, setNumber] = useState('');
   const [type, setType] = useState('1 Bedroom');
   const [rent, setRent] = useState('');
+  const [saving, setSaving] = useState(false);
 
-  const handleSubmit = (e) => {
+  const handleSubmit = async (e) => {
     e.preventDefault();
     if (!number || !rent) return;
-    onAddUnit({ number, type, rent: Number(rent) });
-    setNumber('');
-    setRent('');
-    setShowForm(false);
+
+    const floorMatch = number.match(/\d/);
+    const derivedFloor = floorMatch ? Number(floorMatch[0]) : 1;
+
+    setSaving(true);
+    try {
+      const res = await fetch('/.netlify/functions/units', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          unit_number: number.trim(),
+          floor: derivedFloor,
+          rent_amount: Number(rent),
+          status: 'vacant',
+        }),
+      });
+
+      const data = await res.json();
+      if (!res.ok) {
+        alert(data.error || 'Failed to save unit');
+        return;
+      }
+
+      if (onAddUnit) {
+        onAddUnit({
+          ...data,
+          type,
+        });
+      }
+
+      setNumber('');
+      setRent('');
+      setShowForm(false);
+    } catch (err) {
+      console.error(err);
+      alert('Network error saving unit');
+    } finally {
+      setSaving(false);
+    }
   };
 
   return (
@@ -43,7 +79,9 @@ export default function Units({ units, tenants, onAddUnit }) {
             <label>Monthly Rent</label>
             <input type="number" value={rent} onChange={(e) => setRent(e.target.value)} required />
 
-            <button type="submit">Add Unit</button>
+            <button type="submit" disabled={saving}>
+              {saving ? 'Saving...' : 'Add Unit'}
+            </button>
           </form>
         </div>
       )}
@@ -78,3 +116,4 @@ export default function Units({ units, tenants, onAddUnit }) {
     </section>
   );
 }
+
