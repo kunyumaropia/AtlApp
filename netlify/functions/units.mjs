@@ -44,6 +44,33 @@ export default async (request) => {
       return Response.json(rows[0], { status: 201 });
     }
 
+    if (request.method === 'DELETE') {
+      const url = new URL(request.url);
+      const idParam = url.searchParams.get('id');
+      const unitNumberParam = url.searchParams.get('unit_number');
+
+      if (!idParam && !unitNumberParam) {
+        return Response.json(
+          { error: 'Provide id or unit_number to delete' },
+          { status: 400 }
+        );
+      }
+
+      const deleted = idParam
+        ? await db.sql`
+            DELETE FROM units
+            WHERE id = ${Number(idParam)}
+            RETURNING id, unit_number
+          `
+        : await db.sql`
+            DELETE FROM units
+            WHERE unit_number = ${unitNumberParam}
+            RETURNING id, unit_number
+          `;
+
+      return Response.json({ deleted });
+    }
+
     return new Response('Method Not Allowed', { status: 405 });
   } catch (error) {
     if (error.code === '23505') {
