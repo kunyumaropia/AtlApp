@@ -22,6 +22,7 @@ export default function Units({ units, tenants, onAddUnit }) {
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({
           unit_number: number.trim(),
+          unit_type: type,
           floor: derivedFloor,
           rent_amount: Number(rent),
           status: 'vacant',
@@ -37,7 +38,8 @@ export default function Units({ units, tenants, onAddUnit }) {
       if (onAddUnit) {
         onAddUnit({
           ...data,
-          type,
+          unit_type: data.unit_type || type,
+          type: data.unit_type || type,
         });
       }
 
@@ -102,9 +104,9 @@ export default function Units({ units, tenants, onAddUnit }) {
               const tenantObj = tenants.find(t => t.id === unit.tenant);
               return (
                 <tr key={unit.id}>
-                  <td>{unit.number}</td>
-                  <td>{unit.type}</td>
-                  <td>KES {unit.rent.toLocaleString()}</td>
+                  <td>{unit.unit_number || unit.number}</td>
+                  <td>{unit.unit_type || unit.type}</td>
+                  <td>KES {Number(unit.rent_amount ?? unit.rent).toLocaleString()}</td>
                   <td>{tenantObj ? "Occupied" : "Vacant"}</td>
                   <td>{tenantObj ? tenantObj.name : "None"}</td>
                 </tr>
@@ -116,4 +118,3 @@ export default function Units({ units, tenants, onAddUnit }) {
     </section>
   );
 }
-
