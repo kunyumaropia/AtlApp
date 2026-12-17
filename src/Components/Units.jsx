@@ -12,9 +12,6 @@ export default function Units({ units, tenants, onAddUnit }) {
     e.preventDefault();
     if (!number || !rent) return;
 
-    const floorMatch = number.match(/\d/);
-    const derivedFloor = floorMatch ? Number(floorMatch[0]) : 1;
-
     setSaving(true);
     try {
       const res = await fetch('/.netlify/functions/units', {
@@ -23,7 +20,6 @@ export default function Units({ units, tenants, onAddUnit }) {
         body: JSON.stringify({
           unit_number: number.trim(),
           unit_type: type,
-          floor: derivedFloor,
           rent_amount: Number(rent),
           status: 'vacant',
         }),
@@ -35,11 +31,13 @@ export default function Units({ units, tenants, onAddUnit }) {
         return;
       }
 
+      const resolvedType = data.unit_type || data.type || type;
+
       if (onAddUnit) {
         onAddUnit({
           ...data,
-          unit_type: data.unit_type || type,
-          type: data.unit_type || type,
+          unit_type: resolvedType,
+          type: resolvedType,
         });
       }
 
@@ -60,7 +58,9 @@ export default function Units({ units, tenants, onAddUnit }) {
         <div>
           <h1>Apartment Units</h1>
         </div>
-        <button onClick={() => setShowForm(!showForm)} className={styles.primaryButton}>+ Add Unit</button>
+        <button onClick={() => setShowForm(!showForm)} className={styles.primaryButton}>
+          + Add Unit
+        </button>
       </div>
 
       {showForm && (
@@ -68,9 +68,15 @@ export default function Units({ units, tenants, onAddUnit }) {
           <h2>Add Apartment Unit</h2>
           <form onSubmit={handleSubmit}>
             <label>Unit Number</label>
-            <input type="text" placeholder="A101" value={number} onChange={(e) => setNumber(e.target.value)} required />
+            <input
+              type="text"
+              placeholder="A101"
+              value={number}
+              onChange={(e) => setNumber(e.target.value)}
+              required
+            />
 
-            <label>Unit Type</label>
+            <label>Room Type</label>
             <select value={type} onChange={(e) => setType(e.target.value)}>
               <option>Single Room</option>
               <option>1 Bedroom</option>
@@ -79,7 +85,12 @@ export default function Units({ units, tenants, onAddUnit }) {
             </select>
 
             <label>Monthly Rent</label>
-            <input type="number" value={rent} onChange={(e) => setRent(e.target.value)} required />
+            <input
+              type="number"
+              value={rent}
+              onChange={(e) => setRent(e.target.value)}
+              required
+            />
 
             <button type="submit" disabled={saving}>
               {saving ? 'Saving...' : 'Add Unit'}
@@ -93,22 +104,22 @@ export default function Units({ units, tenants, onAddUnit }) {
           <thead>
             <tr>
               <th>Unit</th>
-              <th>Type</th>
+              <th>Room Type</th>
               <th>Rent</th>
               <th>Status</th>
               <th>Tenant</th>
             </tr>
           </thead>
           <tbody>
-            {units.map(unit => {
-              const tenantObj = tenants.find(t => t.id === unit.tenant);
+            {units.map((unit) => {
+              const tenantObj = tenants.find((t) => t.id === unit.tenant);
               return (
                 <tr key={unit.id}>
                   <td>{unit.unit_number || unit.number}</td>
-                  <td>{unit.unit_type || unit.type}</td>
+                  <td>{unit.unit_type || unit.type || '1 Bedroom'}</td>
                   <td>KES {Number(unit.rent_amount ?? unit.rent).toLocaleString()}</td>
-                  <td>{tenantObj ? "Occupied" : "Vacant"}</td>
-                  <td>{tenantObj ? tenantObj.name : "None"}</td>
+                  <td>{tenantObj ? 'Occupied' : 'Vacant'}</td>
+                  <td>{tenantObj ? tenantObj.name : 'None'}</td>
                 </tr>
               );
             })}

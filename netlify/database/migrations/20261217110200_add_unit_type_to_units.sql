@@ -1,0 +1,2 @@
+ALTER TABLE units
+ADD COLUMN IF NOT EXISTS unit_type VARCHAR(50) DEFAULT '1 Bedroom';

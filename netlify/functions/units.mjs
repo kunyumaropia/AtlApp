@@ -6,7 +6,7 @@ export default async (request) => {
   try {
     if (request.method === 'GET') {
       const rows = await db.sql`
-        SELECT id, unit_number, unit_type, floor, rent_amount, status
+        SELECT id, unit_number, unit_type, rent_amount, status
         FROM units
         ORDER BY id ASC
       `;
@@ -14,7 +14,7 @@ export default async (request) => {
     }
 
     if (request.method === 'POST') {
-      const { unit_number, unit_type, floor, rent_amount, status } = await request.json();
+      const { unit_number, unit_type, rent_amount, status } = await request.json();
 
       if (
         !unit_number ||
@@ -29,17 +29,13 @@ export default async (request) => {
       }
 
       const typeValue = unit_type || '1 Bedroom';
-      const numericFloor =
-        floor === undefined || floor === null || floor === ''
-          ? 1
-          : Number(floor);
       const numericRent = Number(rent_amount);
       const unitStatus = status || 'vacant';
 
       const rows = await db.sql`
-        INSERT INTO units (unit_number, unit_type, floor, rent_amount, status)
-        VALUES (${unit_number}, ${typeValue}, ${numericFloor}, ${numericRent}, ${unitStatus})
-        RETURNING id, unit_number, unit_type, floor, rent_amount, status
+        INSERT INTO units (unit_number, unit_type, rent_amount, status)
+        VALUES (${unit_number}, ${typeValue}, ${numericRent}, ${unitStatus})
+        RETURNING id, unit_number, unit_type, rent_amount, status
       `;
 
       return Response.json(rows[0], { status: 201 });
@@ -60,4 +56,3 @@ export default async (request) => {
     );
   }
 };
-
